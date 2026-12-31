@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lector de codi 6×6</title>
+  <script>
+    // Si s'arriba sense barra final (/labs/qr4), els enllaços relatius es resoldrien
+    // contra /labs/. Hi posem una <base> perquè style.css i lector.js es trobin bé.
+    const lastSegment = location.pathname.split('/').pop();
+    if (!location.pathname.endsWith('/') && !lastSegment.includes('.')) {
+      const base = document.createElement('base');
+      base.href = location.pathname + '/';
+      document.head.append(base);
+    }
+  </script>
+  <!-- En canviar JS o CSS, apuja ?v=N a totes les referències (HTML i imports). -->
+  <link rel="stylesheet" href="style.css?v=3">
+  <!-- Favicon: els quatre nivells del codi (blanc, gris clar, gris fosc i negre) en 2×2. -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%23ffffff'/%3E%3Crect x='1' width='1' height='1' fill='%23aaaaaa'/%3E%3Crect y='1' width='1' height='1' fill='%23555555'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23000000'/%3E%3C/svg%3E">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Lector 6×6</h1>
+      <p>Apunta la càmera a un codi 6×6 o carrega’n una imatge.</p>
+    </header>
+
+    <section class="panel">
+      <div class="camera">
+        <video id="camera" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+      </div>
+
+      <div class="actions">
+        <button id="start" class="button" type="button">Activa la càmera</button>
+        <button id="stop" class="button secondary" type="button" hidden>Atura</button>
+      </div>
+      <p id="camera-status" role="status" aria-live="polite"></p>
+
+      <label for="image">O carrega una imatge del codi
+        <input id="image" type="file" accept="image/*">
+      </label>
+
+      <div class="readout">
+        <canvas id="grid-preview" width="6" height="6" aria-label="Graella detectada"></canvas>
+        <div>
+          <p id="result" role="status" aria-live="polite"></p>
+          <p id="correction" aria-live="polite"></p>
+          <p id="resolved" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <p class="actions">
+        <a class="button secondary" href="index.html">Torna al generador</a>
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="lector.js?v=3"></script>
+</body>
+</html>
