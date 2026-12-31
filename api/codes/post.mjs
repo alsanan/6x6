@@ -2,6 +2,7 @@
 // Genera un identificador aleatori de 44 bits, l'associa a la URL, el guarda a
 // SQLite i publica codes/<número>.html al repositori git (commit i push).
 import { execFile } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -87,6 +88,7 @@ export default async function (req) {
   db.query('INSERT INTO codes (number, url) VALUES (?, ?)').run(number, parsed.href);
 
   const file = join(APP_DIR, 'codes', `${number}.html`);
+  await mkdir(join(APP_DIR, 'codes'), { recursive: true });
   await Bun.write(file, redirectPage(number, parsed.href));
 
   let published = true;
