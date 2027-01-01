@@ -2,7 +2,8 @@
 // Genera un identificador aleatori de 44 bits, l'associa a la URL, el guarda a
 // SQLite i publica codes/<número>.html al repositori git (commit i push).
 import { execFile } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, stat, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -12,8 +13,6 @@ const APP_DIR = '/var/www/ixis.app/public/labs/6x6';
 const GIT_DIR = '/home/alsanan/6x6.git';
 const DEPLOY_KEY = '/home/alsanan/6x6-keys/deploy';
 const KNOWN_HOSTS = '/home/alsanan/6x6-keys/known_hosts';
-
-const MAX_NUMBER = 2 ** 44 - 1;
 
 function redirectPage(number, url) {
   const escaped = url.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -32,10 +31,9 @@ function redirectPage(number, url) {
 `;
 }
 
-function git(...args) {
-  const env = {
+function gitEnv() {
+  return {
     ...process.env,
-    GIT_SSH_COMMAND: `ssh -i ${DEPLOY_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=${KNOWN_HOSTS} -o StrictHostKeyChecking=yes`,
     GIT_CONFIG_COUNT: '2',
     GIT_CONFIG_KEY_0: 'safe.directory',
     GIT_CONFIG_VALUE_0: APP_DIR,
@@ -46,7 +44,30 @@ function git(...args) {
     GIT_COMMITTER_NAME: '6x6 bot',
     GIT_COMMITTER_EMAIL: '6x6@ixis.app',
   };
-  return run('git', ['-C', APP_DIR, ...args], { env, timeout: 25000 });
+}
+
+const git = (...args) => run('git', ['-C', APP_DIR, ...args], { env: gitEnv(), timeout: 25000 });
+
+// OpenSSH rebutja claus llegibles pel grup (640). Si cal, es fa una còpia
+// privada 600, només per al push, i s'esborra després.
+let keySeq = 0;
+async function privateKey() {
+  const info = await stat(DEPLOY_KEY);
+  if ((info.mode & 0o077) === 0) return { path: DEPLOY_KEY, cleanup: async () => {} };
+  const copy = join(tmpdir(), `6x6-key-${process.pid}-${++keySeq}`);
+  await copyFile(DEPLOY_KEY, copy);
+  await chmod(copy, 0o600);
+  return { path: copy, cleanup: () => unlink(copy).catch(() => {}) };
+}
+
+async function push(keyPath) {
+  await run('git', ['-C', APP_DIR, 'push', 'origin', 'main'], {
+    env: {
+      ...gitEnv(),
+      GIT_SSH_COMMAND: `ssh -i ${keyPath} -o IdentitiesOnly=yes -o UserKnownHostsFile=${KNOWN_HOSTS} -o StrictHostKeyChecking=yes`,
+    },
+    timeout: 25000,
+  });
 }
 
 // Un codi a la vegada: el commit no suporta escriptures concurrents.
@@ -97,7 +118,12 @@ export default async function (req) {
     await serialized(async () => {
       await git('add', '--', `codes/${number}.html`);
       await git('commit', '-m', `codi ${number}`, '--', `codes/${number}.html`);
-      await git('push', 'origin', 'main');
+      const key = await privateKey();
+      try {
+        await push(key.path);
+      } finally {
+        await key.cleanup();
+      }
     });
   } catch (err) {
     published = false;
