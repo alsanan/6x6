@@ -14,21 +14,9 @@ const GIT_DIR = '/home/alsanan/6x6.git';
 const DEPLOY_KEY = '/home/alsanan/6x6-keys/deploy';
 const KNOWN_HOSTS = '/home/alsanan/6x6-keys/known_hosts';
 
-function redirectPage(number, url) {
-  const escaped = url.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  return `<!doctype html>
-<html lang="ca">
-<head>
-<meta charset="utf-8">
-<title>6x6 · ${number}</title>
-<link rel="canonical" href="${escaped}">
-<meta http-equiv="refresh" content="0; url=${escaped}">
-</head>
-<body>
-<p>Redirigint a <a href="${escaped}">${escaped}</a>…</p>
-</body>
-</html>
-`;
+function redirectPage(url) {
+  const escaped = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return `<!doctype html><meta http-equiv="refresh" content="0; url=${escaped}">\n`;
 }
 
 function gitEnv() {
@@ -110,7 +98,7 @@ export default async function (req) {
 
   const file = join(APP_DIR, 'codes', `${number}.html`);
   await mkdir(join(APP_DIR, 'codes'), { recursive: true });
-  await Bun.write(file, redirectPage(number, parsed.href));
+  await Bun.write(file, redirectPage(parsed.href));
 
   let published = true;
   let warning = null;
